@@ -10,12 +10,38 @@ from .core import AstToSqlAlchemyCoreVisitor
 from .orm import AstToSqlAlchemyOrmVisitor
 
 
-def _get_joined_attrs(query: Select) -> List[str]:
+def _setup_joins(query: Select):
     # use _legacy_setup_joins for legacy Query objects
-    setup_joins = (
+    return (
         getattr(query, "_legacy_setup_joins", query._setup_joins) or query._setup_joins
     )
-    return [str(join[0]) for join in setup_joins]
+
+
+def _get_joined_attrs(query: Select) -> List[str]:
+    return [str(join[0]) for join in _setup_joins(query)]
+
+
+def _joined_on_clause(required_join, query: Select) -> bool:
+    """
+    Return True if required_join is already joined through an explicit
+    join(Target, onclause). Such a join is recorded under the target
+    table name, not under the relationship name, so the name checks miss it
+    when the relationship is named differently from its table.
+    """
+    prop = required_join.property
+    if prop.secondary is not None:
+        return False
+    target_name = prop.target.name
+    for join in _setup_joins(query):
+        target, onclause = join[0], join[1]
+        if onclause is None or getattr(target, "name", None) != target_name:
+            continue
+        try:
+            if onclause.compare(prop.primaryjoin):
+                return True
+        except Exception:
+            continue
+    return False
 
 
 def _apply_ordering(
@@ -95,6 +121,7 @@ def apply_odata_query(
         if (
             str(required_join) not in existing_joins
             and str(required_join.key) not in existing_joins
+            and not _joined_on_clause(required_join, query)
         ):
             # Ordering must not drop rows that have no related entity.
             join = query.join if i < n_filter_joins else query.outerjoin
