@@ -77,6 +77,11 @@ An interesting concrete implementation in ``odata-query`` is the
 :py:class:`odata_query.rewrite.AliasRewriter`. This transformer looks for
 aliases in identifiers and attributes, and replaces them with their full names.
 
+For fields inside ``any`` or ``all``, use the full collection path in the alias
+mapping. For example, ``{"orders/id": "orders/order_id"}`` rewrites
+``orders/any(o:o/id eq 1)`` to ``orders/any(o:o/order_id eq 1)``. Inside the
+predicate, the variable ``o`` takes precedence over a root alias named ``o``.
+
 
 
 Included Visitors

@@ -7,6 +7,16 @@ All notable changes to this project will be documented in this file.
 The format is based on `Keep a Changelog <https://keepachangelog.com/en/1.0.0/>`_, and
 this project adheres to `Semantic Versioning <https://semver.org/spec/v2.0.0.html>`_.
 
+**************
+ [Unreleased]
+**************
+
+Fixed
+=====
+
+- ``AliasRewriter`` now resolves field aliases inside ``any`` and ``all`` using the
+  collection path (#63). Contributed by `howard-HT <https://github.com/howard-HT>`_.
+
 **********************
  [1.0.1] - 2026-11-22
 **********************

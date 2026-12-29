@@ -1,3 +1,5 @@
+import pytest
+
 from odata_query import ast
 from odata_query.rewrite import AliasRewriter
 
@@ -72,3 +74,63 @@ def test_rewrite_attribute_owner():
 
     res = rewriter.visit(_ast)
     assert res == exp
+
+
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        (
+            "related/properties/any(p:p/id eq 1)",
+            "related/properties/any(p:p/real_id eq 1)",
+        ),
+        (
+            "related/properties/all(item:item/id ne 2)",
+            "related/properties/all(item:item/real_id ne 2)",
+        ),
+        (
+            "related/other/any(p:p/id eq 1) and p eq 2",
+            "related/other/any(p:p/id eq 1) and price eq 2",
+        ),
+        (
+            "props/any(p:p/id eq 1 and p/size gt 3)",
+            "related/properties/any(p:p/real_id eq 1 and length(p/name) gt 3)",
+        ),
+        ("props/any()", "related/properties/any()"),
+    ],
+)
+def test_rewrite_collection_aliases(lexer, parser, query, expected):
+    rewriter = AliasRewriter(
+        {
+            "related/properties/id": "related/properties/real_id",
+            "props": "related/properties",
+            "props/size": "length(related/properties/name)",
+            "p": "price",
+        }
+    )
+
+    result = rewriter.visit(parser.parse(lexer.tokenize(query)))
+
+    assert result == parser.parse(lexer.tokenize(expected))
+
+
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        (
+            "orders/any(o:o/items/all(i:i/id eq o/id))",
+            "orders/any(o:o/items/all(i:i/sku eq o/key))",
+        ),
+        (
+            "orders/all(o:o/items/any(o:o/id eq 1) and o/id eq 2)",
+            "orders/all(o:o/items/any(o:o/sku eq 1) and o/key eq 2)",
+        ),
+    ],
+)
+def test_rewrite_nested_collection_aliases(lexer, parser, query, expected):
+    rewriter = AliasRewriter(
+        {"orders/id": "orders/key", "orders/items/id": "orders/items/sku"}
+    )
+
+    result = rewriter.visit(parser.parse(lexer.tokenize(query)))
+
+    assert result == parser.parse(lexer.tokenize(expected))

@@ -1,8 +1,33 @@
+from copy import copy
 from typing import Dict, Optional
 
 from . import ast
 from .grammar import ODataLexer, ODataParser
 from .visitor import NodeTransformer
+
+
+def _is_descendant(path: ast._Node, owner: ast._Node) -> bool:
+    while isinstance(path, ast.Attribute):
+        path = path.owner
+        if path == owner:
+            return True
+    return False
+
+
+class _LambdaPaths(NodeTransformer):
+    """Make paths in an alias or its replacement relative to a lambda."""
+
+    def __init__(self, owners: tuple[ast._Node, ...], param: ast.Identifier):
+        self.owners = owners
+        self.param = param
+
+    def visit(self, node: ast._Node) -> ast._Node:
+        if node in self.owners:
+            return self.param
+        return super().visit(node)
+
+    def visit_Call(self, node: ast.Call) -> ast.Call:
+        return ast.Call(node.func, [self.visit(arg) for arg in node.args])
 
 
 class AliasRewriter(NodeTransformer):
@@ -51,6 +76,35 @@ class AliasRewriter(NodeTransformer):
         else:
             new_owner = self.visit(node.owner)
             return ast.Attribute(new_owner, node.attr)
+
+    def visit_CollectionLambda(
+        self, node: ast.CollectionLambda
+    ) -> ast.CollectionLambda:
+        """:meta private:"""
+        owner = self.visit(node.owner)
+        if node.lambda_ is None:
+            return ast.CollectionLambda(owner, node.operator, None)
+
+        # Bind collection paths to the parameter only inside this predicate.
+        # A nested lambda may shadow a parameter or refer to an outer one.
+        param = node.lambda_.identifier
+        scoped = copy(self)
+        scoped.replacements = {
+            key: value
+            for key, value in self.replacements.items()
+            if key != param and not _is_descendant(key, param)
+        }
+        # Rules for the original collection take precedence over rules for
+        # its expanded path, regardless of the order of the aliases.
+        prefixes = (owner,) if owner == node.owner else (owner, node.owner)
+        relative = _LambdaPaths(prefixes, param)
+        for prefix in prefixes:
+            for key, value in self.replacements.items():
+                if key not in prefixes and _is_descendant(key, prefix):
+                    scoped.replacements[relative.visit(key)] = relative.visit(value)
+
+        expression = scoped.visit(node.lambda_.expression)
+        return ast.CollectionLambda(owner, node.operator, ast.Lambda(param, expression))
 
 
 class IdentifierStripper(NodeTransformer):
