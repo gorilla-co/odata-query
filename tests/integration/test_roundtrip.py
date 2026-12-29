@@ -29,6 +29,7 @@ from odata_query.roundtrip import AstToODataVisitor
         "published_at gt 2018-01-01T01:02:03.123Z",
         "published_at gt 2018-01-01T01:02+02:00",
         "published_at gt 2018-01-01T01:02-02:00",
+        "id in (1)",
         "id in (1, 2, 3)",
         "id eq null",
         "id ne null",

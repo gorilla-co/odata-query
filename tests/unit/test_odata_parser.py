@@ -324,6 +324,12 @@ def test_member_expression_parsing(value: str, expected_type: type):
             ),
         ),
         (
+            "status in ('draft')",
+            ast.Compare(
+                ast.In(), ast.Identifier("status"), ast.List([ast.String("draft")])
+            ),
+        ),
+        (
             "meter_id in ('1',)",
             ast.Compare(
                 ast.In(), ast.Identifier("meter_id"), ast.List([ast.String("1")])
@@ -447,6 +453,10 @@ def test_bool_common_expr(expression: str, expected_ast: ast._Node):
         (
             "year(now())",
             ast.Call(ast.Identifier("year"), [ast.Call(ast.Identifier("now"), [])]),
+        ),
+        (
+            "concat(('abc'), ('def'))",
+            ast.Call(ast.Identifier("concat"), [ast.String("abc"), ast.String("def")]),
         ),
         (
             "concat('abc', 'def')",
