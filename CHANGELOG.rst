@@ -7,6 +7,16 @@ All notable changes to this project will be documented in this file.
 The format is based on `Keep a Changelog <https://keepachangelog.com/en/1.0.0/>`_, and
 this project adheres to `Semantic Versioning <https://semver.org/spec/v2.0.0.html>`_.
 
+**************
+ [Unreleased]
+**************
+
+Fixed
+=====
+
+- Avoid duplicate joins when an explicitly joined relationship has a different
+  name from its table (#69). Thanks to `DBrotkatze <https://github.com/DBrotkatze>`_.
+
 **********************
  [1.0.1] - 2026-11-22
 **********************
