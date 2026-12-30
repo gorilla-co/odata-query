@@ -627,3 +627,46 @@ def test_orderby_statements_that_differ_in_null_ordering_do_not_share_a_cache_ke
     cannot_be_null = SpecOrdering(Comment.__table__.c.id, True, may_be_null=False)
 
     assert may_be_null._generate_cache_key() != cannot_be_null._generate_cache_key()
+
+
+def test_existing_join_when_relationship_name_differs_from_table():
+    """
+    GITHUB-69
+    """
+    from sqlalchemy import Boolean, Column, ForeignKey, Integer, create_engine
+    from sqlalchemy.orm import Session, declarative_base, relationship
+
+    base = declarative_base()
+
+    class Related(base):
+        __tablename__ = "related_table"
+        id = Column(Integer, primary_key=True)
+        flag = Column(Boolean, nullable=False)
+
+    class Item(base):
+        __tablename__ = "item_table"
+        id = Column(Integer, primary_key=True)
+        related_id = Column(Integer, ForeignKey("related_table.id"), nullable=False)
+        related_other_name = relationship(Related)
+
+    engine = create_engine("sqlite://")
+    base.metadata.create_all(engine)
+    with Session(engine) as session:
+        session.add(Related(id=1, flag=True))
+        session.add(Related(id=2, flag=False))
+        session.add(Item(id=1, related_id=1))
+        session.add(Item(id=2, related_id=2))
+        session.commit()
+
+        odata_query = "related_other_name/flag eq true"
+        base_queries = [
+            select(Item).join(Related, Item.related_id == Related.id),
+            session.query(Item).join(Related, Item.related_id == Related.id),
+        ]
+        for base_q in base_queries:
+            q = apply_odata_query(base_q, odata_query)
+            if hasattr(q, "all") and not hasattr(q, "selected_columns"):
+                results = q.all()
+            else:
+                results = session.execute(q).scalars().all()
+            assert [item.id for item in results] == [1]
