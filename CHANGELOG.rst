@@ -7,19 +7,19 @@ All notable changes to this project will be documented in this file.
 The format is based on `Keep a Changelog <https://keepachangelog.com/en/1.0.0/>`_, and
 this project adheres to `Semantic Versioning <https://semver.org/spec/v2.0.0.html>`_.
 
-**************
- [Unreleased]
-**************
+**********************
+ [1.1.0] - 2026-12-12
+**********************
 
 Fixed
 =====
 
-- Avoid duplicate joins when an explicitly joined relationship has a different
-  name from its table (#69). Thanks to `DBrotkatze <https://github.com/DBrotkatze>`_.
-- ``AliasRewriter`` now resolves collection paths in ``any`` and ``all`` (#63).
-  A parameter such as ``p`` shadows a bare alias named ``p``. Existing relative
-  aliases such as ``p/id`` still work unless a collection-specific rule takes
-  precedence. Contributed by `howard-HT <https://github.com/howard-HT>`_.
+- Avoid duplicate joins when an explicitly joined relationship has a different name from
+  its table (#69). Thanks to `DBrotkatze <https://github.com/DBrotkatze>`_.
+- ``AliasRewriter`` now resolves collection paths in ``any`` and ``all`` (#63). A
+  parameter such as ``p`` shadows a bare alias named ``p``. Existing relative aliases
+  such as ``p/id`` still work unless a collection-specific rule takes precedence.
+  Contributed by `howard-HT <https://github.com/howard-HT>`_.
 
 **********************
  [1.0.1] - 2026-11-22
