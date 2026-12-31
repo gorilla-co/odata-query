@@ -134,3 +134,49 @@ def test_rewrite_nested_collection_aliases(lexer, parser, query, expected):
     result = rewriter.visit(parser.parse(lexer.tokenize(query)))
 
     assert result == parser.parse(lexer.tokenize(expected))
+
+
+def test_rewrite_lambda_relative_alias(lexer, parser):
+    rewriter = AliasRewriter({"p/id": "p/real_id"})
+    query = parser.parse(lexer.tokenize("items/any(p:p/id eq 1)"))
+
+    result = rewriter.visit(query)
+
+    assert result == parser.parse(lexer.tokenize("items/any(p:p/real_id eq 1)"))
+
+
+def test_shadowed_parameter_keeps_only_explicit_relative_aliases(lexer, parser):
+    rewriter = AliasRewriter({"orders/id": "orders/key", "p/id": "p/real_id"})
+    query = "orders/any(p:p/items/any(p:p/id eq 1) and p/id eq 2)"
+    expected = "orders/any(p:p/items/any(p:p/real_id eq 1) and p/key eq 2)"
+
+    result = rewriter.visit(parser.parse(lexer.tokenize(query)))
+
+    assert result == parser.parse(lexer.tokenize(expected))
+
+
+def test_collection_lambda_visits_subclass_hooks(lexer, parser):
+    class TrackingRewriter(AliasRewriter):
+        lambda_visits = 0
+        parameter_visits = 0
+
+        def visit_Any(self, node):
+            return ast.All()
+
+        def visit_Lambda(self, node):
+            self.lambda_visits += 1
+            return self.generic_visit(node)
+
+        def visit_Identifier(self, node):
+            if node is query.lambda_.identifier:
+                self.parameter_visits += 1
+            return super().visit_Identifier(node)
+
+    query = parser.parse(lexer.tokenize("items/any(p:p/id eq 1)"))
+    rewriter = TrackingRewriter({"items/id": "items/real_id"})
+
+    result = rewriter.visit(query)
+
+    assert rewriter.lambda_visits == 1
+    assert rewriter.parameter_visits == 1
+    assert result == parser.parse(lexer.tokenize("items/all(p:p/real_id eq 1)"))

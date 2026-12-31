@@ -16,8 +16,10 @@ Fixed
 
 - Avoid duplicate joins when an explicitly joined relationship has a different
   name from its table (#69). Thanks to `DBrotkatze <https://github.com/DBrotkatze>`_.
-- ``AliasRewriter`` now resolves field aliases inside ``any`` and ``all`` using the
-  collection path (#63). Contributed by `howard-HT <https://github.com/howard-HT>`_.
+- ``AliasRewriter`` now resolves collection paths in ``any`` and ``all`` (#63).
+  A parameter such as ``p`` shadows a bare alias named ``p``. Existing relative
+  aliases such as ``p/id`` still work unless a collection-specific rule takes
+  precedence. Contributed by `howard-HT <https://github.com/howard-HT>`_.
 
 **********************
  [1.0.1] - 2026-11-22

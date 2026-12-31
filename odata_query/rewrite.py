@@ -1,4 +1,3 @@
-from copy import copy
 from typing import Dict, Optional
 
 from . import ast
@@ -62,6 +61,7 @@ class AliasRewriter(NodeTransformer):
             parser.parse(lexer.tokenize(k)): parser.parse(lexer.tokenize(v))
             for k, v in self.field_aliases.items()
         }
+        self._original_replacements = self.replacements
 
     def visit_Identifier(self, node: ast.Identifier) -> ast._Node:
         """:meta private:"""
@@ -82,29 +82,38 @@ class AliasRewriter(NodeTransformer):
     ) -> ast.CollectionLambda:
         """:meta private:"""
         owner = self.visit(node.owner)
+        operator = self.visit(node.operator)
         if node.lambda_ is None:
-            return ast.CollectionLambda(owner, node.operator, None)
+            return ast.CollectionLambda(owner, operator, None)
 
-        # Bind collection paths to the parameter only inside this predicate.
-        # A nested lambda may shadow a parameter or refer to an outer one.
+        # Shadow the parameter and paths derived from an outer binding of
+        # the same name, but keep explicit relative aliases such as p/id.
         param = node.lambda_.identifier
-        scoped = copy(self)
-        scoped.replacements = {
+        previous = self.replacements
+        scoped = {
             key: value
-            for key, value in self.replacements.items()
+            for key, value in previous.items()
             if key != param and not _is_descendant(key, param)
         }
+        for key, value in self._original_replacements.items():
+            if _is_descendant(key, param):
+                scoped[key] = value
+
         # Rules for the original collection take precedence over rules for
         # its expanded path, regardless of the order of the aliases.
         prefixes = (owner,) if owner == node.owner else (owner, node.owner)
         relative = _LambdaPaths(prefixes, param)
         for prefix in prefixes:
-            for key, value in self.replacements.items():
+            for key, value in previous.items():
                 if key not in prefixes and _is_descendant(key, prefix):
-                    scoped.replacements[relative.visit(key)] = relative.visit(value)
+                    scoped[relative.visit(key)] = relative.visit(value)
 
-        expression = scoped.visit(node.lambda_.expression)
-        return ast.CollectionLambda(owner, node.operator, ast.Lambda(param, expression))
+        self.replacements = scoped
+        try:
+            predicate = self.visit(node.lambda_)
+        finally:
+            self.replacements = previous
+        return ast.CollectionLambda(owner, operator, predicate)
 
 
 class IdentifierStripper(NodeTransformer):
