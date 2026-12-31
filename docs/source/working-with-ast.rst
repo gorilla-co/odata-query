@@ -77,6 +77,15 @@ An interesting concrete implementation in ``odata-query`` is the
 :py:class:`odata_query.rewrite.AliasRewriter`. This transformer looks for
 aliases in identifiers and attributes, and replaces them with their full names.
 
+For fields inside ``any`` or ``all``, a full collection path works with any
+parameter name. For example, ``{"orders/id": "orders/order_id"}`` rewrites
+``orders/any(o:o/id eq 1)`` to ``orders/any(o:o/order_id eq 1)``.
+
+You can still use ``{"o/id": "o/order_id"}`` for queries that use ``o`` as the
+parameter. If both forms match, the collection-specific rule takes precedence.
+Inside the predicate, ``o`` refers to the current element even if there is a
+bare alias named ``o``.
+
 
 
 Included Visitors

@@ -5,6 +5,30 @@ from .grammar import ODataLexer, ODataParser
 from .visitor import NodeTransformer
 
 
+def _is_descendant(path: ast._Node, owner: ast._Node) -> bool:
+    while isinstance(path, ast.Attribute):
+        path = path.owner
+        if path == owner:
+            return True
+    return False
+
+
+class _LambdaPaths(NodeTransformer):
+    """Make paths in an alias or its replacement relative to a lambda."""
+
+    def __init__(self, owners: tuple[ast._Node, ...], param: ast.Identifier):
+        self.owners = owners
+        self.param = param
+
+    def visit(self, node: ast._Node) -> ast._Node:
+        if node in self.owners:
+            return self.param
+        return super().visit(node)
+
+    def visit_Call(self, node: ast.Call) -> ast.Call:
+        return ast.Call(node.func, [self.visit(arg) for arg in node.args])
+
+
 class AliasRewriter(NodeTransformer):
     """
     A :class:`NodeTransformer` that replaces aliases in the :term:`AST` with their
@@ -37,6 +61,7 @@ class AliasRewriter(NodeTransformer):
             parser.parse(lexer.tokenize(k)): parser.parse(lexer.tokenize(v))
             for k, v in self.field_aliases.items()
         }
+        self._original_replacements = self.replacements
 
     def visit_Identifier(self, node: ast.Identifier) -> ast._Node:
         """:meta private:"""
@@ -51,6 +76,44 @@ class AliasRewriter(NodeTransformer):
         else:
             new_owner = self.visit(node.owner)
             return ast.Attribute(new_owner, node.attr)
+
+    def visit_CollectionLambda(
+        self, node: ast.CollectionLambda
+    ) -> ast.CollectionLambda:
+        """:meta private:"""
+        owner = self.visit(node.owner)
+        operator = self.visit(node.operator)
+        if node.lambda_ is None:
+            return ast.CollectionLambda(owner, operator, None)
+
+        # Shadow the parameter and paths derived from an outer binding of
+        # the same name, but keep explicit relative aliases such as p/id.
+        param = node.lambda_.identifier
+        previous = self.replacements
+        scoped = {
+            key: value
+            for key, value in previous.items()
+            if key != param and not _is_descendant(key, param)
+        }
+        for key, value in self._original_replacements.items():
+            if _is_descendant(key, param):
+                scoped[key] = value
+
+        # Rules for the original collection take precedence over rules for
+        # its expanded path, regardless of the order of the aliases.
+        prefixes = (owner,) if owner == node.owner else (owner, node.owner)
+        relative = _LambdaPaths(prefixes, param)
+        for prefix in prefixes:
+            for key, value in previous.items():
+                if key not in prefixes and _is_descendant(key, prefix):
+                    scoped[relative.visit(key)] = relative.visit(value)
+
+        self.replacements = scoped
+        try:
+            predicate = self.visit(node.lambda_)
+        finally:
+            self.replacements = previous
+        return ast.CollectionLambda(owner, operator, predicate)
 
 
 class IdentifierStripper(NodeTransformer):
