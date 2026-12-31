@@ -14,6 +14,8 @@ this project adheres to `Semantic Versioning <https://semver.org/spec/v2.0.0.htm
 Fixed
 =====
 
+- Avoid duplicate joins when an explicitly joined relationship has a different
+  name from its table (#69). Thanks to `DBrotkatze <https://github.com/DBrotkatze>`_.
 - ``AliasRewriter`` now resolves field aliases inside ``any`` and ``all`` using the
   collection path (#63). Contributed by `howard-HT <https://github.com/howard-HT>`_.
 
