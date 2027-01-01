@@ -401,11 +401,11 @@ class ODataParser(Parser):
         return ast.OrderByItem(p.common_expr, ascending=direction.name.lower() == "asc")
 
     @_('"(" BWS common_expr BWS ")"')
-    def common_expr(self, p):
+    def paren_expr(self, p):
         ":meta private:"
         return p.common_expr
 
-    @_("primitive_literal", "first_member_expr", "list_expr")
+    @_("primitive_literal", "first_member_expr", "list_expr", "paren_expr")
     def common_expr(self, p):
         ":meta private:"
         return p[0]
@@ -447,7 +447,7 @@ class ODataParser(Parser):
         # NOTE: This is NOT according to the OData standard ABNF.
         # The standard says a single item list is (x), but that collides with the parenExpr
         # rule, e.g.: concat(('a'), ('b')) could mean concat of lists or concat of str expressions.
-        # Therefore we follow Python syntax: a single item list has a comma at the end.
+        # Outside of IN, use a trailing comma to distinguish a list from grouping.
         return ast.List([p.common_expr])
 
     @_('"(" BWS list_items BWS ")"')
@@ -562,6 +562,11 @@ class ODataParser(Parser):
     ####################################################################################
     # Comparisons
     ####################################################################################
+    @_("common_expr IN paren_expr")
+    def common_expr(self, p):
+        ":meta private:"
+        return ast.Compare(p.IN, p.common_expr, ast.List([p.paren_expr]))
+
     @_(
         "common_expr EQ common_expr",
         "common_expr NE common_expr",

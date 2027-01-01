@@ -5,12 +5,12 @@ There are some minor cases where this library deviates from the official `spec`_
 e.g. when the spec is ambiguous, or to add extra non-breaking functionality.
 
 
-Lists with a single item need a trailing comma
-----------------------------------------------
+Lists with a single item
+------------------------
 
-This library needs a trailing comma to represent a list with a single item, 
-whereas the spec does not describe this trailing comma (e.g.
-``(item,)`` instead of ``(item)``). 
+After ``in``, both ``status in ('draft')`` and ``status in ('draft',)`` select
+the same records. Elsewhere, use a trailing comma to distinguish a single-item
+list such as ``('draft',)`` from a grouped expression such as ``('draft')``.
 
 The reason is that the spec doesn't seem to differentiate between a list of a
 single item and any other parenthesized expression. This can lead to parsing 
@@ -29,8 +29,7 @@ The grammar in the official spec could parse this as either:
   'a', the second one the string literal 'b'. The result would be ``'ab'``
 
 
-To make this difference explicit, this library requires a trailing comma to 
-signify a list. The same behavior is present in Python:
+In this example the arguments are strings. The same distinction applies in Python:
 
 >>> ("a")
 'a'
